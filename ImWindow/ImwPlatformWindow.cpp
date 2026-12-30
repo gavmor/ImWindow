@@ -25,10 +25,21 @@ namespace ImWindow
 			ImGuiIO& oGlobalIO = pGlobalContext->IO;
 			ImGuiIO& oNewIO = m_pContext->IO;
 
+#if IMGUI_VERSION_NUM >= 19110
+			ImGuiPlatformIO& oGlobalPIO = pGlobalContext->PlatformIO;
+			ImGuiPlatformIO& oNewPIO = m_pContext->PlatformIO;
+
+			oNewPIO.Platform_ClipboardUserData = oGlobalPIO.Platform_ClipboardUserData;
+			oNewPIO.Platform_GetClipboardTextFn = oGlobalPIO.Platform_GetClipboardTextFn;
+			oNewPIO.Platform_SetClipboardTextFn = oGlobalPIO.Platform_SetClipboardTextFn;
+			oNewPIO.Platform_SetImeDataFn = oGlobalPIO.Platform_SetImeDataFn;
+			(void)oGlobalIO;
+#else
 			oNewIO.ClipboardUserData = oGlobalIO.ClipboardUserData;
 			oNewIO.GetClipboardTextFn = oGlobalIO.GetClipboardTextFn;
 			oNewIO.SetClipboardTextFn = oGlobalIO.SetClipboardTextFn;
 			oNewIO.SetPlatformImeDataFn = oGlobalIO.SetPlatformImeDataFn;
+#endif
 			oNewIO.IniFilename = NULL;
 		}
 	}

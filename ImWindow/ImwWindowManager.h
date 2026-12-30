@@ -115,7 +115,7 @@ namespace ImWindow
 		ImwWindowManager();
 		virtual								~ImwWindowManager();
 
-		bool								Init();
+		bool								Init(bool bUseExternalContext = false);
 		bool								Run(bool bRender);
 		void								Destroy();
 		bool								IsExiting() const;
@@ -231,6 +231,7 @@ namespace ImWindow
 		ClassNameFunctions					m_oClassNameFunctions;
 		char*								m_pMainTitle;
 		ImGuiContext*						m_pImGuiContext;
+		bool								m_bExternalContext;
 		ImwPlatformWindow*					m_pMainPlatformWindow;
 		ImwPlatformWindowVector				m_lPlatformWindows;
 		ImwPlatformWindow*					m_pDragPlatformWindow;

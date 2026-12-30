@@ -1630,7 +1630,14 @@ void ImwWindowManager::AddStatusBar(ImwStatusBar* pStatusBar)
 
 	void ImwWindowManager::InternalDock(ImwWindow* pWindow, EDockOrientation eOrientation, float fRatio, ImwPlatformWindow* pToPlatformWindow)
 	{
-		pToPlatformWindow->m_pContainer->Dock(pWindow, eOrientation, fRatio);
+		if (eOrientation == E_DOCK_ORIENTATION_CENTER && pToPlatformWindow->m_pContainer->IsSplit())
+		{
+			pToPlatformWindow->m_pContainer->DockToBest(pWindow);
+		}
+		else
+		{
+			pToPlatformWindow->m_pContainer->Dock(pWindow, eOrientation, fRatio);
+		}
 		if (pToPlatformWindow->GetType() == E_PLATFORM_WINDOW_TYPE_SECONDARY)
 		{
 			pToPlatformWindow->RefreshTitle();

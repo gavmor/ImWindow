@@ -1142,8 +1142,13 @@ namespace ImWindow
 			oStyle.WindowPadding = ImVec2(0.f, 0.f);
 			oStyle.WindowMinSize = ImVec2(0.f, 0.f);
 			bool bWindowDraw = ImGui::Begin("ImWindow", NULL, iFlags);
+#if IMGUI_VERSION_NUM >= 19070
+			ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_Tab, ImGuiInputFlags_RouteGlobal); // Disable ImGui CTRL+Tab
+			ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_Tab, ImGuiInputFlags_RouteGlobal);
+#else
 			ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_Tab, ImGui::GetCurrentWindow()->ID); // Disable ImGui CTRL+Tab
 			ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_Tab, ImGui::GetCurrentWindow()->ID);
+#endif
 			oStyle.WindowRounding = fWindowRoundingBackup;
 			oStyle.WindowPadding = oWindowPaddingBackup;
 			oStyle.WindowMinSize = oWindowMinSizeBackup;

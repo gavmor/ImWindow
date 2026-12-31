@@ -35,9 +35,11 @@
 // Define IMW_BEFORE_WINDOW_PAINT for calling function of instancing object before painting window
 //#define IMW_BEFORE_WINDOW_PAINT(pName) printf("Painting %s\n", pName);
 
-// Allow serialization of layout, need JsonStthm
-#define IMW_USE_LAYOUT_SERIALIZATION
+// Allow serialization of layout, need JsonStthm (define IMW_USE_LAYOUT_SERIALIZATION to enable)
+//#define IMW_USE_LAYOUT_SERIALIZATION
+#ifdef IMW_USE_LAYOUT_SERIALIZATION
 #include "JsonStthm.h"
+#endif
 
 //////////////////////////////////////////////////////////////////////////
 // Include here imgui.h

@@ -71,6 +71,7 @@ namespace ImWindow
 		m_bSelfManagedTitleBar = true;
 		m_pMainTitle = NULL;
 		m_pImGuiContext = NULL;
+		m_bExternalContext = false;
 		m_pMainPlatformWindow = NULL;
 		m_pDragPlatformWindow = NULL;
 		m_pCurrentPlatformWindow = NULL;
@@ -92,25 +93,38 @@ namespace ImWindow
 		ImwSafeFree(m_pMainTitle);
 	}
 
-	bool ImwWindowManager::Init()
+	bool ImwWindowManager::Init(bool bUseExternalContext)
 	{
-		m_pImGuiContext = ImGui::CreateContext();
-		if (m_pImGuiContext == NULL)
-			return false;
+		m_bExternalContext = bUseExternalContext;
+		if (m_bExternalContext)
+		{
+			m_pImGuiContext = ImGui::GetCurrentContext();
+			if (m_pImGuiContext == NULL)
+				return false;
+		}
+		else
+		{
+			m_pImGuiContext = ImGui::CreateContext();
+			if (m_pImGuiContext == NULL)
+				return false;
 
-		ImGui::SetCurrentContext(m_pImGuiContext);
+			ImGui::SetCurrentContext(m_pImGuiContext);
+		}
 
 		InternalInit();
 
-		ImGuiIO& io = ImGui::GetIO();
-
-		io.IniFilename = NULL;
-
-		// Add default font
-		if (io.Fonts->Fonts.size() == 0)
+		if (!m_bExternalContext)
 		{
-			io.Fonts->AddFontDefault();
-			io.Fonts->Build();
+			ImGuiIO& io = ImGui::GetIO();
+
+			io.IniFilename = NULL;
+
+			// Add default font
+			if (io.Fonts->Fonts.size() == 0)
+			{
+				io.Fonts->AddFontDefault();
+				io.Fonts->Build();
+			}
 		}
 
 		m_pMainPlatformWindow = CreatePlatformWindow(E_PLATFORM_WINDOW_TYPE_MAIN, NULL);
@@ -215,7 +229,8 @@ namespace ImWindow
 			InternalDestroy();
 			if (m_pImGuiContext != NULL)
 			{
-				ImGui::DestroyContext(m_pImGuiContext);
+				if (!m_bExternalContext)
+					ImGui::DestroyContext(m_pImGuiContext);
 				m_pImGuiContext = NULL;
 			}
 		}
@@ -1060,8 +1075,11 @@ namespace ImWindow
 
 		ImGuiContext* pContext = ImGui::GetCurrentContext();
 		ImGuiIO& oIO = pContext->IO;
-		oIO.DisplaySize = pWindow->GetSize();
-		ImGui::NewFrame();
+		if (!m_bExternalContext)
+		{
+			oIO.DisplaySize = pWindow->GetSize();
+			ImGui::NewFrame();
+		}
 
 		ImGuiStyle& oStyle = ImGui::GetStyle();
 
@@ -1081,7 +1099,7 @@ namespace ImWindow
 		const int c_iWindowChildFlagsWithPadding = c_iWindowChildFlags | ImGuiWindowFlags_AlwaysUseWindowPadding;
 
 		bool bDisplayMenus = m_lMenus.empty() == false && (pWindow->IsShowContent() || oIO.MousePos.y <= 50.f || pContext->OpenPopupStack.size() > 0);
-		bool bDisplayWindow = bDisplayMenus || IsUsingCustomFrame();
+		bool bDisplayWindow = pWindow->IsShowContent() || bDisplayMenus || IsUsingCustomFrame();
 
 		ImGui::SetNextWindowPos(ImVec2(0, 0), ImGuiCond_Always);
 		if (pWindow->IsShowContent())
@@ -1099,7 +1117,11 @@ namespace ImWindow
 			if (bDisplayMenus)
 			{
 				oSize.y += pContext->FontSize + pContext->Style.FramePadding.y * 2.0f;
+#if IMGUI_VERSION_NUM >= 19080
+				oSize.y += ImGui::GetCurrentWindowRead()->MenuBarHeight;
+#else
 				oSize.y += ImGui::GetCurrentWindowRead()->MenuBarHeight();
+#endif
 
 			}
 			ImGui::SetNextWindowSize(oSize, ImGuiCond_Always);
@@ -1120,8 +1142,13 @@ namespace ImWindow
 			oStyle.WindowPadding = ImVec2(0.f, 0.f);
 			oStyle.WindowMinSize = ImVec2(0.f, 0.f);
 			bool bWindowDraw = ImGui::Begin("ImWindow", NULL, iFlags);
+#if IMGUI_VERSION_NUM >= 19070
+			ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_Tab, ImGuiInputFlags_RouteGlobal); // Disable ImGui CTRL+Tab
+			ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_Tab, ImGuiInputFlags_RouteGlobal);
+#else
 			ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiKey_Tab, ImGui::GetCurrentWindow()->ID); // Disable ImGui CTRL+Tab
 			ImGui::Shortcut(ImGuiMod_Ctrl | ImGuiMod_Shift | ImGuiKey_Tab, ImGui::GetCurrentWindow()->ID);
+#endif
 			oStyle.WindowRounding = fWindowRoundingBackup;
 			oStyle.WindowPadding = oWindowPaddingBackup;
 			oStyle.WindowMinSize = oWindowMinSizeBackup;
@@ -1174,12 +1201,19 @@ namespace ImWindow
 							{
 								if (!m_lToolBars.empty())
 								{
+									bool bHasTopToolbars = false;
 									for (ImwToolBarVector::iterator it = m_lToolBars.begin(), itEnd = m_lToolBars.end(); it != itEnd; ++it)
 									{
 										if ((*it)->GetSide() == E_TOOLBAR_SIDE_TOP)
+										{
+											bHasTopToolbars = true;
 											(*it)->OnToolBar();
+										}
 									}
-									ImGui::Separator();
+									if (bHasTopToolbars)
+									{
+										ImGui::Separator();
+									}
 
 									bool bHasLeftToolbars = false;
 									for (ImwToolBarVector::iterator it = m_lToolBars.begin(), itEnd = m_lToolBars.end(); it != itEnd; ++it)
@@ -1596,7 +1630,14 @@ void ImwWindowManager::AddStatusBar(ImwStatusBar* pStatusBar)
 
 	void ImwWindowManager::InternalDock(ImwWindow* pWindow, EDockOrientation eOrientation, float fRatio, ImwPlatformWindow* pToPlatformWindow)
 	{
-		pToPlatformWindow->m_pContainer->Dock(pWindow, eOrientation, fRatio);
+		if (eOrientation == E_DOCK_ORIENTATION_CENTER && pToPlatformWindow->m_pContainer->IsSplit())
+		{
+			pToPlatformWindow->m_pContainer->DockToBest(pWindow);
+		}
+		else
+		{
+			pToPlatformWindow->m_pContainer->Dock(pWindow, eOrientation, fRatio);
+		}
 		if (pToPlatformWindow->GetType() == E_PLATFORM_WINDOW_TYPE_SECONDARY)
 		{
 			pToPlatformWindow->RefreshTitle();
@@ -1650,7 +1691,7 @@ void ImwWindowManager::AddStatusBar(ImwStatusBar* pStatusBar)
 			{
 				oPosition = GetCursorPos();
 				oPosition.x -= 20;
-				oPosition.x -= 10;
+				oPosition.y -= 10;
 			}
 			pPlatformWindow->Dock(pWindow);
 			pPlatformWindow->RefreshTitle();
@@ -1726,8 +1767,10 @@ void ImwWindowManager::AddStatusBar(ImwStatusBar* pStatusBar)
 
 	void ImwWindowManager::RegenFontTexture()
 	{
-		m_pMainPlatformWindow->RegenFontTexture(NULL);
-		m_pDragPlatformWindow->RegenFontTexture(m_pMainPlatformWindow);
+		if (m_pMainPlatformWindow != NULL)
+			m_pMainPlatformWindow->RegenFontTexture(NULL);
+		if (m_pDragPlatformWindow != NULL)
+			m_pDragPlatformWindow->RegenFontTexture(m_pMainPlatformWindow);
 		for (ImwPlatformWindow* pWindow : m_lPlatformWindows)
 		{
 			pWindow->RegenFontTexture(m_pMainPlatformWindow);

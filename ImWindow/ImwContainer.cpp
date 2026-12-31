@@ -663,7 +663,7 @@ namespace ImWindow
 
 				int iSize = (int)m_lWindows.size();
 				const float fTabAreaWidth = GetTabAreaWidth();
-				float fMaxTabSize = fTabAreaWidth / iSize;
+				float fMaxTabSize = (iSize > 0) ? (fTabAreaWidth / iSize) : fTabAreaWidth;
 				float fDraggedTabWidth = 0.f;
 				int iDraggedTabPosition = 0;
 				ImVec2 oDragTabSize;
@@ -939,7 +939,9 @@ namespace ImWindow
 		GetTabSize(pTitle, pWindow->GetIcon() != 0, fMaxSize, &oTabSize, &oTabTextSize);
 		DrawTab(pTitle, pWindow->GetIcon(), bFocused, window->DC.CursorPos, fStartLinePos, fEndLinePos, oTabSize, &oTabTextSize);
 
-		return ImGui::InvisibleButton(pWindow->GetIdStr(), oTabSize);
+		char szTabId[256];
+		ImFormatString(szTabId, sizeof(szTabId), "%s###%s", pTitle ? pTitle : "", pWindow->GetIdStr());
+		return ImGui::InvisibleButton(szTabId, oTabSize);
 	}
 
 	void ImwContainer::DrawTab(const char* pText, ImTextureID oIcon, bool bFocused, ImVec2 oPos, float fStartLinePos, float fEndLinePos, const ImVec2& oTabSize, const ImVec2* pTextSize)
